@@ -1,97 +1,46 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Forms API documentation home"
+description: "Browse the Forms API docs: create forms, manage fields, submit answers, configure Discord and Slack notifications, and view submission metrics."
 ---
 
-## Setting up
+Forms is a microservice-based REST API for building and managing forms at scale. It provides a complete backend for creating forms with dynamic field configurations, collecting and validating answers, and delivering real-time notifications to Discord and Slack when submissions arrive.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Make your first API call and create a working form in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Architecture" icon="diagram-project" href="/architecture">
+    Understand the microservice topology and message flow
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="API Reference" icon="code" href="/api/forms/get-form">
+    Explore every endpoint with full request and response schemas
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Core Concepts" icon="book" href="/concepts/forms">
+    Learn about forms, fields, answers, and notifications
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What Forms does
 
-Everything you need to create world-class documentation.
+Forms exposes a versioned REST API (`/api/v1`) backed by MongoDB for persistence and RabbitMQ for event-driven processing. When a user submits answers to a form, the backend publishes a message to the broker. Three independent worker services consume those messages asynchronously:
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+- **form_processor** — persists submitted answers to MongoDB
+- **metrics** — aggregates submission counts and analytics per form
+- **notifications** — delivers Discord or Slack webhook alerts on new submissions
 
-## Need inspiration?
+## Key features
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={2}>
+  <Card title="11 field types" icon="list-check">
+    Text, textarea, number, email, date, radio, checkbox, select, scale, file, and phone
+  </Card>
+  <Card title="Async processing" icon="arrows-spin">
+    Answers are published to RabbitMQ and processed by dedicated workers without blocking the API
+  </Card>
+  <Card title="Webhook notifications" icon="bell">
+    Configure per-form Discord or Slack webhooks validated at form creation time
+  </Card>
+  <Card title="Form status lifecycle" icon="toggle-on">
+    Forms move through `draft`, `active`, and `inactive` states to control visibility
+  </Card>
+</CardGroup>

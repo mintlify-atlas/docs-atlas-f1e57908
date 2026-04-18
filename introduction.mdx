@@ -1,0 +1,46 @@
+---
+title: "Forms: Microservice Form Management API"
+description: "Forms is a FastAPI-based form management API with dynamic field types, asynchronous processing via RabbitMQ, and built-in Discord and Slack notifications."
+---
+
+Forms is a microservice-based REST API for building and managing forms at scale. It provides a complete backend for creating forms with dynamic field configurations, collecting and validating answers, and delivering real-time notifications to Discord and Slack when submissions arrive.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Make your first API call and create a working form in minutes
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/architecture">
+    Understand the microservice topology and message flow
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/forms/get-form">
+    Explore every endpoint with full request and response schemas
+  </Card>
+  <Card title="Core Concepts" icon="book" href="/concepts/forms">
+    Learn about forms, fields, answers, and notifications
+  </Card>
+</CardGroup>
+
+## What Forms does
+
+Forms exposes a versioned REST API (`/api/v1`) backed by MongoDB for persistence and RabbitMQ for event-driven processing. When a user submits answers to a form, the backend publishes a message to the broker. Three independent worker services consume those messages asynchronously:
+
+- **form_processor** — persists submitted answers to MongoDB
+- **metrics** — aggregates submission counts and analytics per form
+- **notifications** — delivers Discord or Slack webhook alerts on new submissions
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="11 field types" icon="list-check">
+    Text, textarea, number, email, date, radio, checkbox, select, scale, file, and phone
+  </Card>
+  <Card title="Async processing" icon="arrows-spin">
+    Answers are published to RabbitMQ and processed by dedicated workers without blocking the API
+  </Card>
+  <Card title="Webhook notifications" icon="bell">
+    Configure per-form Discord or Slack webhooks validated at form creation time
+  </Card>
+  <Card title="Form status lifecycle" icon="toggle-on">
+    Forms move through `draft`, `active`, and `inactive` states to control visibility
+  </Card>
+</CardGroup>

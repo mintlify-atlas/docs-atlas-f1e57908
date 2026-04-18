@@ -1,0 +1,48 @@
+---
+title: "DELETE /api/v1/forms/{form_id}"
+description: "Permanently delete a form and all associated data by its UUID. Returns an empty array on success."
+---
+
+Use this endpoint to permanently delete a form. All data associated with the form — including its fields and configuration — is removed immediately. On success the endpoint returns an empty array.
+
+<Warning>
+  Deletion is permanent and cannot be undone. There is no soft-delete or recovery mechanism. Ensure you have confirmed the correct `form_id` before calling this endpoint.
+</Warning>
+
+## Path parameters
+
+<ParamField path="form_id" type="string" required>
+  The UUID of the form to delete.
+</ParamField>
+
+## Response
+
+### 200 — success
+
+Returns an empty array to confirm the form has been deleted.
+
+```json
+[]
+```
+
+### 404 — form not found
+
+Returned when no form exists for the given `form_id`.
+
+```json
+{
+  "ok": false,
+  "message": "No form found"
+}
+```
+
+## Example
+
+```bash
+curl --request DELETE \
+  --url https://api.example.com/api/v1/forms/550e8400-e29b-41d4-a716-446655440000
+```
+
+```json
+[]
+```

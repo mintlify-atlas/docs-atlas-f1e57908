@@ -1,0 +1,108 @@
+---
+title: "Field types and configuration"
+description: "Fields define the questions inside a form. Each field has a type that determines how answers are validated — from simple text to checkboxes and scale ratings."
+---
+
+Fields are the building blocks of a form. Each field represents a single question and carries metadata that governs how the question is rendered and how the submitted answer is validated. A form can contain any number of fields stored in an ordered list.
+
+## Field type reference
+
+The `type` property determines the expected value format when an answer is submitted. There are 11 supported types.
+
+| Type | Value type | Description |
+|---|---|---|
+| `text` | `string` | Single-line free text |
+| `textarea` | `string` | Multi-line free text |
+| `number` | `integer` | Whole number |
+| `email` | `string` | Email address string |
+| `date` | `date string` | Date value |
+| `radio` | `list` | Single selection from a predefined list of options |
+| `checkbox` | `list` | Multiple selections from a predefined list of options |
+| `select` | `list` | Selection from a dropdown list of options |
+| `scale` | `integer` | Numeric rating value |
+| `file` | `string` | File path or URL |
+| `phone` | `string` | Phone number string |
+
+<CardGroup cols={2}>
+  <Card title="Text inputs" icon="font">
+    `text`, `textarea`, `email`, `phone` — all accept a string value. The distinction is semantic and affects how the input is rendered on the client.
+  </Card>
+  <Card title="Numeric inputs" icon="hashtag">
+    `number` and `scale` both expect an integer value. Use `scale` for rating-style questions where the integer represents a position on a defined range.
+  </Card>
+  <Card title="Choice inputs" icon="list-check">
+    `radio`, `checkbox`, and `select` accept a list value. `radio` expects a single-item list (one selection), while `checkbox` allows multiple items.
+  </Card>
+  <Card title="Other inputs" icon="file">
+    `date` accepts a date string and `file` accepts a string representing a file path or URL returned after an upload.
+  </Card>
+</CardGroup>
+
+## Field properties
+
+Every field shares the same set of properties regardless of type.
+
+### `field_id`
+
+A UUID generated automatically when the field is created. You cannot set this value manually.
+
+### `question`
+
+The question text shown to the respondent. Must be between 2 and 100 characters.
+
+### `description`
+
+An optional secondary label that provides context or instructions below the question. Also between 2 and 100 characters when provided.
+
+### `type`
+
+One of the 11 values listed in the table above. This field is required.
+
+### `options`
+
+A list of string values that define the selectable choices for `radio`, `checkbox`, and `select` fields. For all other field types this list is empty and ignored.
+
+```json
+{
+  "type": "radio",
+  "options": ["Option A", "Option B", "Option C"]
+}
+```
+
+<Warning>
+  If you use a choice type (`radio`, `checkbox`, `select`) and leave `options` empty, respondents will have nothing to select. Always populate `options` for these types.
+</Warning>
+
+### `placeholder`
+
+An optional hint string displayed inside the input before the respondent types. Applicable to text-style inputs.
+
+### `required`
+
+A boolean flag (default `false`). When `true`, the field must have a non-empty answer in a submission. When `false`, the field may be omitted from the answers list.
+
+<Tip>
+  Mark only the fields that are genuinely necessary as `required`. Overly strict forms reduce submission completion rates.
+</Tip>
+
+## Example field definitions
+
+Below are two representative field definitions showing how properties combine for different types.
+
+```json
+[
+  {
+    "question": "What is your full name?",
+    "description": "Enter your first and last name.",
+    "type": "text",
+    "placeholder": "Jane Smith",
+    "required": true
+  },
+  {
+    "question": "Which plan are you interested in?",
+    "type": "radio",
+    "options": ["Starter", "Pro", "Enterprise"],
+    "required": true
+  }
+]
+```

@@ -1,0 +1,89 @@
+---
+title: "Discord and Slack webhook notifications"
+description: "Forms can send automatic webhook notifications to Discord or Slack whenever a new answer is submitted. Webhooks are validated at form creation time."
+---
+
+Forms support outbound webhook notifications to Discord and Slack. When a notification is configured on a form, a message is sent to the webhook URL each time a new answer submission is processed. Both platforms can be configured simultaneously on the same form.
+
+## Configuring webhooks
+
+Webhook URLs are set at form creation time using the `discord_notification` and `slack_notification` fields. Each accepts an object with a single `webhook_url` property.
+
+```json
+{
+  "title": "Customer Feedback Q3",
+  "description": "Quarterly customer satisfaction survey",
+  "created_by": "ops-team",
+  "status": "draft",
+  "is_public": true,
+  "discord_notification": {
+    "webhook_url": "https://discord.com/api/webhooks/your-webhook-id/your-webhook-token"
+  },
+  "slack_notification": {
+    "webhook_url": "https://hooks.slack.com/services/your/webhook/token"
+  }
+}
+```
+
+<Tip>
+  Both `discord_notification` and `slack_notification` are optional. Omit either field entirely if you do not need that platform's notifications.
+</Tip>
+
+## Webhook validation at creation time
+
+When a form is created with a notification field present, the API immediately sends a test message to the provided webhook URL to confirm it is reachable and accepts messages. The form is not saved if the webhook cannot be reached.
+
+<Tabs>
+  <Tab title="Discord">
+    The validation message sent to Discord reads:
+
+    ```
+    Webhook validated: now receiving notifications from the form: **{form_name}**
+    ```
+
+    The form title is bold-formatted using Discord markdown.
+  </Tab>
+  <Tab title="Slack">
+    The validation message sent to Slack reads:
+
+    ```
+    Webhook validated: now receiving notifications from the form: *{form_name}*
+    ```
+
+    The form title is italic-formatted using Slack markdown.
+  </Tab>
+</Tabs>
+
+<Warning>
+  If the webhook URL is syntactically invalid or the endpoint returns an error during validation, the form creation request will fail. Verify your webhook URLs before submitting.
+</Warning>
+
+## Submission notifications
+
+When a submission is processed by the `form_processor` worker, the notifications worker sends the actual alert asynchronously to any configured webhooks.
+
+<Tabs>
+  <Tab title="Discord">
+    Discord receives an embed payload with:
+
+    - **Title:** `Notification`
+    - **Description:** `A new answer has been submitted to form: **{form title}**`
+  </Tab>
+  <Tab title="Slack">
+    Slack receives a text payload:
+
+    ```
+    A new answer has been submitted to form: *{form title}*
+    ```
+  </Tab>
+</Tabs>
+
+Notifications are sent asynchronously — they do not block the submission response returned to the respondent.
+
+## Discord rate limiting
+
+Discord webhooks enforce a rate limit and return HTTP `429 Too Many Requests` when it is exceeded. The notifications worker handles this automatically: when a `429` response is received, the worker reads the `Retry-After` header and waits the specified duration before retrying the request.
+
+<Info>
+  Slack does not use the same `Retry-After` mechanism. The worker does not apply special retry handling for Slack rate limit responses.
+</Info>

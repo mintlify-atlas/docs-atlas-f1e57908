@@ -1,80 +1,158 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Get started with Forms API"
+description: "Learn how to create your first form, add fields, and collect answers using the Forms REST API in five straightforward steps."
 ---
 
-## Get started in three steps
+The Forms API lets you build and manage forms entirely over HTTP. This guide walks you through creating a form, adding fields to it, submitting answers, and checking submission metrics — all using `curl`.
 
-Get your documentation site running locally and make your first customization.
+<Note>
+  Before you start, confirm the API is running by calling the health check endpoint: `GET /api/check`. A `200 OK` response means the service is ready.
 
-### Step 1: Set up your local environment
+  ```bash
+  curl -X GET http://localhost:8000/api/check
+  ```
+</Note>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<Steps>
+  <Step title="Create a form">
+    Send a `POST` request to `/api/v1/forms` with a title, description, creator name, and status. Set `status` to `"active"` so the form is immediately available for submissions.
 
-### Step 2: Deploy your changes
+    ```bash
+    curl -X POST http://localhost:8000/api/v1/forms \
+      -H "Content-Type: application/json" \
+      -d '{
+        "title": "Customer Feedback",
+        "description": "Tell us about your experience",
+        "created_by": "acme-team",
+        "status": "active",
+        "is_public": true,
+        "requires_auth": false
+      }'
+    ```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    The API returns the created form object, including a `form_id` (UUID) and a `public_code` (6-character hex). Save both values — you will need them in the following steps.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    ```json
+    {
+      "form_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "public_code": "4f9a2c",
+      "title": "Customer Feedback",
+      "description": "Tell us about your experience",
+      "created_by": "acme-team",
+      "is_public": true,
+      "requires_auth": false,
+      "status": "active",
+      "fields": []
+    }
+    ```
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Verify the form was created">
+    Retrieve the form to confirm it was persisted correctly. Replace `{form_id}` with the value returned in the previous step.
 
-### Step 3: Go live
+    ```bash
+    curl -X GET http://localhost:8000/api/v1/forms/a1b2c3d4-e5f6-7890-abcd-ef1234567890
+    ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    You should receive the same form object with an empty `fields` array.
+  </Step>
+
+  <Step title="Add fields to the form">
+    Use `POST /api/v1/forms/{form_id}/fields` to attach fields to your form. You can call this endpoint multiple times to add different field types.
+
+    **Add a text field:**
+
+    ```bash
+    curl -X POST http://localhost:8000/api/v1/forms/a1b2c3d4-e5f6-7890-abcd-ef1234567890/fields \
+      -H "Content-Type: application/json" \
+      -d '{
+        "question": "What is your name?",
+        "type": "text",
+        "required": true
+      }'
+    ```
+
+    **Add a radio field:**
+
+    ```bash
+    curl -X POST http://localhost:8000/api/v1/forms/a1b2c3d4-e5f6-7890-abcd-ef1234567890/fields \
+      -H "Content-Type: application/json" \
+      -d '{
+        "question": "How satisfied are you?",
+        "type": "radio",
+        "required": true,
+        "options": ["Very satisfied", "Satisfied", "Neutral", "Dissatisfied"]
+      }'
+    ```
+
+    Each response includes a `field_id` you will use when submitting answers.
+
+    <Tip>
+      The supported field types are: `text`, `textarea`, `number`, `email`, `date`, `radio`, `checkbox`, `select`, `scale`, `file`, and `phone`.
+    </Tip>
+  </Step>
+
+  <Step title="Submit answers">
+    Post answers to `POST /api/v1/forms/{form_id}/fields/answers`. Each answer in the `answers` array must reference a `field_id` and include the matching `type` and a `value`.
+
+    ```bash
+    curl -X POST http://localhost:8000/api/v1/forms/a1b2c3d4-e5f6-7890-abcd-ef1234567890/fields/answers \
+      -H "Content-Type: application/json" \
+      -d '{
+        "answers": [
+          {
+            "response": [
+              {
+                "field_id": "field-uuid-001",
+                "type": "text",
+                "value": "Jane Smith"
+              },
+              {
+                "field_id": "field-uuid-002",
+                "type": "radio",
+                "value": ["Very satisfied"]
+              }
+            ]
+          }
+        ]
+      }'
+    ```
+
+    On success the API acknowledges the submission and publishes a message to RabbitMQ. The `form_processor`, `metrics`, and `notifications` workers consume that message asynchronously — your response is not blocked by downstream processing.
+  </Step>
+
+  <Step title="Check form metrics">
+    Once at least one submission has been processed, use the `public_code` to retrieve aggregated metrics for the form.
+
+    ```bash
+    curl -X GET http://localhost:8000/api/v1/forms/metrics/4f9a2c
+    ```
+
+    The response contains submission counts and aggregated analytics produced by the metrics worker.
+
+    ```json
+    {
+      "public_code": "4f9a2c",
+      "form_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "total_submissions": 1
+    }
+    ```
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Architecture overview" icon="diagram-project" href="/architecture">
+    Learn how the FastAPI backend, RabbitMQ broker, and worker services fit together.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/forms/get-form">
+    Explore all endpoints with full request and response schemas.
+  </Card>
+  <Card title="Field types" icon="list-check" href="/concepts/fields">
+    See all 11 field types and their validation rules.
+  </Card>
+  <Card title="Notifications" icon="bell" href="/concepts/notifications">
+    Configure Discord and Slack webhooks for new submission alerts.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

@@ -1,0 +1,118 @@
+---
+title: "GET /api/v1/forms/{form_id}"
+description: "Retrieve a single form by its UUID. Returns the full form object including all fields, status, visibility settings, and notification configuration."
+---
+
+Use this endpoint to fetch a single form by its UUID. The response includes the complete form object: metadata, visibility and authentication settings, any configured Discord or Slack notification webhooks, and the full list of fields attached to the form.
+
+## Path parameters
+
+<ParamField path="form_id" type="string" required>
+  The UUID of the form to retrieve. This is the `form_id` value returned when the form was created.
+</ParamField>
+
+## Response
+
+### 200 — form object
+
+<ResponseField name="form_id" type="string" required>
+  Unique identifier for the form, generated as a UUID v4.
+</ResponseField>
+
+<ResponseField name="public_code" type="string" required>
+  A short 6-character alphanumeric code that can be shared publicly to reference this form.
+</ResponseField>
+
+<ResponseField name="title" type="string" required>
+  The display title of the form. Between 2 and 100 characters.
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  A brief description of the form's purpose. Between 2 and 100 characters.
+</ResponseField>
+
+<ResponseField name="created_by" type="string" required>
+  Identifier for the user or system that created the form. Between 2 and 100 characters.
+</ResponseField>
+
+<ResponseField name="created_at" type="string" required>
+  ISO 8601 timestamp indicating when the form was created.
+</ResponseField>
+
+<ResponseField name="updated_at" type="string" required>
+  ISO 8601 timestamp indicating when the form was last modified.
+</ResponseField>
+
+<ResponseField name="is_public" type="boolean" required>
+  Whether the form is publicly accessible. Defaults to `false`.
+</ResponseField>
+
+<ResponseField name="requires_auth" type="boolean" required>
+  Whether the form requires authentication to submit. Defaults to `false`.
+</ResponseField>
+
+<ResponseField name="status" type="string" required>
+  Current lifecycle status of the form. One of `"active"`, `"inactive"`, or `"draft"`.
+</ResponseField>
+
+<ResponseField name="discord_notification" type="object">
+  Discord webhook configuration for form submission notifications. `null` if not configured.
+
+  <Expandable title="properties">
+    <ResponseField name="webhook_url" type="string">
+      The Discord incoming webhook URL to post notifications to.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="slack_notification" type="object">
+  Slack webhook configuration for form submission notifications. `null` if not configured.
+
+  <Expandable title="properties">
+    <ResponseField name="webhook_url" type="string">
+      The Slack incoming webhook URL to post notifications to.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="fields" type="array">
+  Ordered list of field objects attached to this form. Empty array if no fields have been added.
+</ResponseField>
+
+### 404 — form not found
+
+Returned when no form exists for the given `form_id`.
+
+```json
+{
+  "ok": false,
+  "message": "No form found"
+}
+```
+
+## Example
+
+```bash
+curl --request GET \
+  --url https://api.example.com/api/v1/forms/550e8400-e29b-41d4-a716-446655440000
+```
+
+```json
+{
+  "form_id": "550e8400-e29b-41d4-a716-446655440000",
+  "public_code": "a3f9c1",
+  "title": "Customer Feedback",
+  "description": "Collect product feedback from customers.",
+  "created_by": "admin@example.com",
+  "created_at": "2026-04-01T10:00:00Z",
+  "updated_at": "2026-04-10T14:30:00Z",
+  "is_public": true,
+  "requires_auth": false,
+  "status": "active",
+  "discord_notification": {
+    "webhook_url": "https://discord.com/api/webhooks/123456789/abcdef"
+  },
+  "slack_notification": null,
+  "fields": []
+}
+```

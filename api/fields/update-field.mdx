@@ -1,0 +1,124 @@
+---
+title: "PATCH /api/v1/forms/{form_id}/fields/{field_id}"
+description: "Update an existing form field's question, type, options, placeholder, or required status. Only include the fields you want to change."
+---
+
+The update field endpoint performs a partial update on a single field. Send only the properties you want to change — any properties omitted from the request body are left unchanged. This is useful for quick edits such as rewording a question, adding answer options to a choice field, or toggling the required flag without needing to resend the entire field definition.
+
+## Path parameters
+
+<ParamField path="form_id" type="string" required>
+  The UUID of the form that owns the field. Example: `550e8400-e29b-41d4-a716-446655440000`.
+</ParamField>
+
+<ParamField path="field_id" type="string" required>
+  The UUID of the field to update. Example: `7c9e6679-7425-40de-944b-e07fc1f90ae7`.
+</ParamField>
+
+## Request body
+
+All fields are optional. Include only the properties you want to change.
+
+<ParamField body="question" type="string">
+  Updated question or label text. Must be between 2 and 100 characters.
+</ParamField>
+
+<ParamField body="type" type="string">
+  Updated input type. Must be one of: `text`, `textarea`, `number`, `email`, `date`, `radio`, `checkbox`, `select`, `scale`, `file`, `phone`.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Updated supporting text. Must be between 2 and 100 characters when provided.
+</ParamField>
+
+<ParamField body="options" type="string[]">
+  Updated array of answer choices. Used with `radio`, `checkbox`, and `select` types.
+</ParamField>
+
+<ParamField body="placeholder" type="string">
+  Updated hint text shown inside the input before the respondent types.
+</ParamField>
+
+<ParamField body="required" type="boolean">
+  Updated required flag. Set to `true` to make the field mandatory, `false` to make it optional.
+</ParamField>
+
+<ParamField body="file" type="string">
+  Updated file reference to attach to the field.
+</ParamField>
+
+## Response
+
+### 200 — Field updated
+
+Returns the complete updated field object reflecting all stored values after the patch is applied.
+
+<ResponseField name="field_id" type="string">
+  The field's UUID, unchanged by the update.
+</ResponseField>
+
+<ResponseField name="question" type="string">
+  The question text after the update.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  The description after the update, or `null` if not set.
+</ResponseField>
+
+<ResponseField name="type" type="string">
+  The field type after the update.
+</ResponseField>
+
+<ResponseField name="options" type="string[]">
+  The answer choices after the update.
+</ResponseField>
+
+<ResponseField name="file" type="string">
+  The file reference after the update, or `null` if not set.
+</ResponseField>
+
+<ResponseField name="placeholder" type="string">
+  The placeholder text after the update, or `null` if not set.
+</ResponseField>
+
+<ResponseField name="required" type="boolean">
+  The required flag after the update.
+</ResponseField>
+
+### 404 — Form or field not found
+
+Returned when no matching form or field exists for the given IDs.
+
+```json
+{
+  "ok": false,
+  "message": "No form or field found"
+}
+```
+
+## Example
+
+### Mark a field as required and update its placeholder
+
+```bash
+curl --request PATCH \
+  --url https://api.example.com/api/v1/forms/550e8400-e29b-41d4-a716-446655440000/fields/7c9e6679-7425-40de-944b-e07fc1f90ae7 \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "required": true,
+    "placeholder": "Enter your full legal name"
+  }'
+```
+
+```json
+{
+  "field_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "question": "What is your full name?",
+  "description": "Enter your legal first and last name.",
+  "type": "text",
+  "options": [],
+  "file": null,
+  "placeholder": "Enter your full legal name",
+  "required": true
+}
+```

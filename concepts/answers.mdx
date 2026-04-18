@@ -1,0 +1,117 @@
+---
+title: "Submitting and validating answers"
+description: "Answers are submitted as a batch of field responses. The API validates each value's type before publishing the submission to RabbitMQ for async processing."
+---
+
+Submitting answers is the primary action a respondent takes. The API accepts a batch of field responses in a single request, validates each value's type, and then hands the submission off to an asynchronous worker for persistence. No answer data is written to the database synchronously during the request.
+
+## Submission payload
+
+Answers are submitted to a route that includes the `form_id` in the URL path. The request body uses the `Submitted` structure:
+
+```python
+class Submitted(BaseModel):
+    form_id: Optional[str] = None   # populated from the URL, not the body
+    answers: list[Answers]
+```
+
+The `form_id` field in the model is set from the URL parameter by the API — you do not need to include it in the request body. The `answers` array contains `Answers` objects, each of which groups a set of individual field responses into one submission:
+
+```python
+class Answers(BaseModel):
+    submitted_at: datetime          # auto-set to current time
+    started_at: datetime = None     # optional: when the respondent started
+    fill_time: int = None           # optional: seconds to complete
+    status: AnswerStatus = None     # "completed" | "partial" | "abandoned"
+    num_responses: int = None       # optional: number of fields answered
+    user_agent: str = None          # optional: browser/client info
+    ip_address: str = None          # optional: respondent IP address
+    location: str = None            # optional: geographic location
+    referrer: str = None            # optional: referral URL
+    response: list[Answer]          # the individual field responses
+```
+
+Each element in `response` uses the `Answer` structure:
+
+```python
+class Answer(BaseModel):
+    field_id: str
+    type: ValidateTypes
+    value: Union[str, int, bool, list]
+```
+
+<Info>
+  Only `response` is required in each `Answers` object. All other metadata fields (`started_at`, `fill_time`, `status`, etc.) are optional and can be included to enrich submission analytics.
+</Info>
+
+## Type validation
+
+Before the submission is accepted, the API calls `validate_value_type` on every answer in the list. The method looks up the expected Python type for the given `type` value and checks that `value` is an instance of that type:
+
+| Field type | Expected Python type |
+|---|---|
+| `text` | `str` |
+| `textarea` | `str` |
+| `number` | `int` |
+| `email` | `str` |
+| `date` | `date` |
+| `radio` | `list` |
+| `checkbox` | `list` |
+| `select` | `list` |
+| `scale` | `int` |
+| `file` | `str` |
+| `phone` | `str` |
+
+If any answer fails validation, the API returns an error response that identifies the position (index) in the answers list where the mismatch occurred. The entire submission is rejected — no partial saves occur.
+
+<Warning>
+  A type mismatch in any single answer rejects the entire submission. Validate value types on the client before sending.
+</Warning>
+
+## Async persistence via RabbitMQ
+
+Once all answers pass type validation, the submission is serialized and published to a RabbitMQ queue. The HTTP response is returned to the caller at this point — the data has not yet been written to MongoDB.
+
+A background worker (`form_processor`) consumes the message from the queue and persists the answers to MongoDB using an upsert pattern. Answer documents are grouped by `form_id`, so all answers for a given form are stored together in a single document that is updated with each new submission.
+
+```
+Request → Type validation → Publish to RabbitMQ → 200 response
+                                    ↓
+                           form_processor worker
+                                    ↓
+                          Upsert answers in MongoDB
+```
+
+<Note>
+  Because persistence is asynchronous, a successful 200 response means the submission was accepted and queued, not that it has been written to the database yet.
+</Note>
+
+## Example submission
+
+The following is a valid submission body for a form with three fields of different types. Individual field answers are nested inside a `response` list within an `Answers` object.
+
+```json
+{
+  "answers": [
+    {
+      "response": [
+        {
+          "field_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+          "type": "text",
+          "value": "Jane Smith"
+        },
+        {
+          "field_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+          "type": "radio",
+          "value": ["Pro"]
+        },
+        {
+          "field_id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+          "type": "scale",
+          "value": 8
+        }
+      ]
+    }
+  ]
+}
+```

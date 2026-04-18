@@ -1,0 +1,69 @@
+{
+  "projectType": "api-service",
+  "projectName": "Forms",
+  "projectDescription": "A microservice-based form management API built with FastAPI, supporting dynamic form creation, field management, answer submission, notifications, and metrics via RabbitMQ workers.",
+  "theme": "luma",
+  "primaryColor": "#6366F1",
+  "lightColor": "#EEF2FF",
+  "darkColor": "#4338CA",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "architecture"]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": ["concepts/forms", "concepts/fields", "concepts/answers", "concepts/notifications"]
+          },
+          {
+            "group": "Deployment",
+            "pages": ["deployment/configuration", "deployment/microservices"]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Forms",
+            "pages": ["api/forms/get-form", "api/forms/create-form", "api/forms/update-form", "api/forms/delete-form"]
+          },
+          {
+            "group": "Fields",
+            "pages": ["api/fields/get-fields", "api/fields/create-field", "api/fields/update-field", "api/fields/delete-field"]
+          },
+          {
+            "group": "Answers & Metrics",
+            "pages": ["api/answers/submit-answers", "api/metrics/get-metrics"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Dynamic form creation with configurable fields and statuses (active, inactive, draft)",
+    "11 supported field types: text, textarea, number, email, date, radio, checkbox, select, scale, file, phone",
+    "Asynchronous answer processing via RabbitMQ message broker",
+    "Discord and Slack webhook notifications on new form submissions",
+    "Form metrics aggregation through a dedicated metrics microservice",
+    "Public/private form visibility with optional authentication requirements",
+    "Microservice architecture with independent form_processor, metrics, and notifications workers"
+  ],
+  "publicApiSurface": [
+    "GET /api/v1/forms/{form_id}",
+    "POST /api/v1/forms",
+    "PATCH /api/v1/forms/{form_id}",
+    "DELETE /api/v1/forms/{form_id}",
+    "GET /api/v1/forms/{form_id}/fields",
+    "POST /api/v1/forms/{form_id}/fields",
+    "PATCH /api/v1/forms/{form_id}/fields/{field_id}",
+    "DELETE /api/v1/forms/{form_id}/fields/{field_id}",
+    "POST /api/v1/forms/{form_id}/fields/answers",
+    "GET /api/v1/forms/metrics/{public_code}",
+    "GET /api/check"
+  ]
+}

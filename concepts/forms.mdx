@@ -1,0 +1,85 @@
+---
+title: "Understanding forms and their lifecycle"
+description: "Forms are the core resource in the API. Each form has a unique ID, a 6-character public code, configurable visibility, and a status that controls its lifecycle."
+---
+
+A form is the top-level container in the API. It groups together a set of fields that define what questions are asked, and it accumulates the answers submitted by respondents. Every other resource — fields, answers, and notifications — belongs to a specific form.
+
+## Auto-generated identifiers
+
+When a form is created, two identifiers are generated automatically and cannot be set by the caller.
+
+| Field | Format | Purpose |
+|---|---|---|
+| `form_id` | UUID v4 string | Primary key used in all API routes |
+| `public_code` | 6-character hex string | Short identifier used for the metrics endpoint |
+
+The `public_code` is derived from a UUID hex value truncated to 6 characters. It is not guaranteed to be globally unique, but collision probability is low enough for its intended use as a short reference in metrics URLs.
+
+<Note>
+  You cannot specify your own `form_id` or `public_code` at creation time. Both are generated server-side.
+</Note>
+
+## Status lifecycle
+
+Every form has a `status` field that controls whether it accepts submissions. The three possible values form a simple lifecycle:
+
+```
+draft → active → inactive
+```
+
+<CardGroup cols={3}>
+  <Card title="draft" icon="pencil">
+    The form is being configured. It does not appear in public listings and does not accept submissions.
+  </Card>
+  <Card title="active" icon="circle-check">
+    The form is open. Respondents can submit answers. This is the only status that allows new submissions.
+  </Card>
+  <Card title="inactive" icon="circle-xmark">
+    The form has been closed. It no longer accepts submissions but its data is retained.
+  </Card>
+</CardGroup>
+
+<Warning>
+  Submitting answers to a form that is not in `active` status will be rejected by the API.
+</Warning>
+
+## Visibility flags
+
+Two boolean flags independently control who can access a form.
+
+**`is_public`** — When `false` (the default), the form is private and only accessible to authenticated owners. When `true`, the form can be discovered without authentication.
+
+**`requires_auth`** — When `false` (the default), anyone who can reach the form may submit answers. When `true`, the submitter must be authenticated even if the form is public.
+
+The flags can be combined:
+
+| `is_public` | `requires_auth` | Behaviour |
+|---|---|---|
+| `false` | `false` | Private form, no auth required to submit (owner access only) |
+| `false` | `true` | Private form, auth required to submit |
+| `true` | `false` | Public form, open submissions |
+| `true` | `true` | Public form, authenticated submissions only |
+
+## Notification configuration
+
+A form can be configured to send a webhook notification to Discord, Slack, or both whenever a new answer is submitted. Notification settings are optional and are specified at form creation time.
+
+```python
+discord_notification: Optional[DiscordNotify] = None
+slack_notification: Optional[SlackNotify] = None
+```
+
+Each notification object holds a single `webhook_url` field that is validated as a proper HTTP URL when the form is created. If the URL is unreachable or invalid at creation time, the form will not be saved.
+
+<Info>
+  Notifications are sent asynchronously by a background worker after a submission has been published to RabbitMQ. They do not block the submission response.
+</Info>
+
+See [Discord and Slack webhook notifications](/concepts/notifications) for the full configuration reference.
+
+## Form fields
+
+A form contains an ordered list of `fields`. Each field defines a question, its input type, and validation rules. Fields are embedded directly in the form document and are created or updated alongside it.
+
+See [Field types and configuration](/concepts/fields) for a full breakdown of every field type.

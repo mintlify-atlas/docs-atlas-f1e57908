@@ -1,0 +1,62 @@
+---
+title: "DELETE /api/v1/forms/{form_id}/fields/{field_id}"
+description: "Remove a field from a form by its ID. This permanently deletes the field and its configuration from the form."
+---
+
+The delete field endpoint removes a single field from a form. The field is identified by both its own UUID and the UUID of the form it belongs to. Once deleted, the field and all of its configuration — including its question, type, options, and validation settings — are permanently removed and cannot be recovered.
+
+<Warning>
+  Deletion is permanent. There is no way to restore a deleted field or its configuration. If you need to preserve the field's data, retrieve it with `GET /api/v1/forms/{form_id}/fields` before deleting.
+</Warning>
+
+## Path parameters
+
+<ParamField path="form_id" type="string" required>
+  The UUID of the form that owns the field. Example: `550e8400-e29b-41d4-a716-446655440000`.
+</ParamField>
+
+<ParamField path="field_id" type="string" required>
+  The UUID of the field to delete. Example: `7c9e6679-7425-40de-944b-e07fc1f90ae7`.
+</ParamField>
+
+## Response
+
+### 200 — Field deleted
+
+Returns the updated form document after the field has been removed. The response is the complete form object, now with the specified field omitted from its `fields` array.
+
+### 404 — Form or field not found
+
+Returned when no matching form or field exists for the given IDs.
+
+```json
+{
+  "ok": false,
+  "message": "No form or field found"
+}
+```
+
+## Example
+
+### Request
+
+```bash
+curl --request DELETE \
+  --url https://api.example.com/api/v1/forms/550e8400-e29b-41d4-a716-446655440000/fields/7c9e6679-7425-40de-944b-e07fc1f90ae7
+```
+
+### Response
+
+```json
+{
+  "form_id": "550e8400-e29b-41d4-a716-446655440000",
+  "public_code": "a3f9c1",
+  "title": "Customer Feedback",
+  "description": "Collect product feedback from customers.",
+  "created_by": "admin@example.com",
+  "status": "active",
+  "is_public": true,
+  "requires_auth": false,
+  "fields": []
+}
+```

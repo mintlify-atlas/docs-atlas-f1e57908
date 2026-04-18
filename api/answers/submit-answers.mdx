@@ -1,0 +1,217 @@
+---
+title: "POST /api/v1/forms/{form_id}/fields/answers"
+description: "Submit a batch of answers to a form. Each answer must match the expected type for its field. Valid submissions are published to RabbitMQ for async processing."
+---
+
+Use this endpoint to submit a respondent's answers to a form. You supply a list of answer objects — one per field — each carrying the field's UUID, its declared type, and the response value. The server validates that each value matches the expected data type for the given field type. If all values pass validation, the submission is published to RabbitMQ and the `form_processor` worker stores it in MongoDB asynchronously.
+
+<Note>
+  The `form_id` is taken from the URL path. Do not include it in the request body.
+</Note>
+
+## Path parameters
+
+<ParamField path="form_id" type="string" required>
+  The UUID of the form being answered. Example: `550e8400-e29b-41d4-a716-446655440000`.
+</ParamField>
+
+## Request body
+
+<ParamField body="answers" type="array" required>
+  List of submission group objects. Each element represents a set of responses collected in one session and maps to the `Answers` model.
+
+  <Expandable title="answers object properties">
+    <ParamField body="response" type="array" required>
+      The list of individual field answers within this submission group. Each element is an `Answer` object.
+
+      <Expandable title="answer object properties">
+        <ParamField body="field_id" type="string" required>
+          UUID of the field being answered.
+        </ParamField>
+
+        <ParamField body="type" type="string" required>
+          The field type. Must match the type originally defined on the field. One of: `text`, `textarea`, `number`, `email`, `date`, `radio`, `checkbox`, `select`, `scale`, `file`, `phone`.
+        </ParamField>
+
+        <ParamField body="value" type="any" required>
+          The response value. The expected data type depends on the field type:
+
+          | Field type | Expected value type |
+          |---|---|
+          | `text` | string |
+          | `textarea` | string |
+          | `email` | string |
+          | `file` | string |
+          | `phone` | string |
+          | `date` | string (date) |
+          | `number` | integer |
+          | `scale` | integer |
+          | `radio` | array of strings |
+          | `checkbox` | array of strings |
+          | `select` | array of strings |
+        </ParamField>
+      </Expandable>
+    </ParamField>
+
+    <ParamField body="submitted_at" type="string">
+      ISO 8601 timestamp of submission. Auto-set to the current time by the server.
+    </ParamField>
+
+    <ParamField body="started_at" type="string">
+      Optional timestamp when the respondent started filling the form.
+    </ParamField>
+
+    <ParamField body="fill_time" type="integer">
+      Optional number of seconds the respondent took to complete the form.
+    </ParamField>
+
+    <ParamField body="status" type="string">
+      Optional submission status. One of: `completed`, `partial`, `abandoned`.
+    </ParamField>
+
+    <ParamField body="num_responses" type="integer">
+      Optional count of fields answered in this submission.
+    </ParamField>
+
+    <ParamField body="user_agent" type="string">
+      Optional browser or client user-agent string.
+    </ParamField>
+
+    <ParamField body="ip_address" type="string">
+      Optional IP address of the respondent.
+    </ParamField>
+
+    <ParamField body="location" type="string">
+      Optional geographic location of the respondent.
+    </ParamField>
+
+    <ParamField body="referrer" type="string">
+      Optional referrer URL indicating how the respondent found the form.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Response
+
+### 201 — submission accepted
+
+The submission passed type validation and has been published to RabbitMQ for asynchronous processing. The API returns the submitted object immediately; actual storage in MongoDB is handled by the `form_processor` worker.
+
+<ResponseField name="form_id" type="string">
+  The UUID of the form the answers were submitted to, taken from the URL path.
+</ResponseField>
+
+<ResponseField name="answers" type="array">
+  The list of answer objects exactly as submitted.
+</ResponseField>
+
+<Note>
+  Because processing is asynchronous, a `201` response confirms the submission was accepted and enqueued — not that it has been persisted yet.
+</Note>
+
+### 404 — form not found
+
+Returned when the `form_id` in the URL does not correspond to an existing form. The submission is not published.
+
+```json
+{
+  "ok": false,
+  "message": "No form found"
+}
+```
+
+### Type mismatch error
+
+If any answer value does not match the expected type for its field type, the request returns an error response before publishing to the queue. The `position` field indicates the zero-based index of the offending answer in the `answers` array.
+
+<ResponseField name="error" type="string">
+  Human-readable description of the type mismatch, including the position, the received value, and the expected Python type.
+</ResponseField>
+
+```json
+{
+  "error": "Invalid value in position 0: foo should be of type <class 'int'>"
+}
+```
+
+## Example
+
+The following request submits answers to three fields: a text field, a radio field, and a number field.
+
+### Request
+
+```bash
+curl --request POST \
+  --url https://api.example.com/api/v1/forms/550e8400-e29b-41d4-a716-446655440000/fields/answers \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "answers": [
+      {
+        "field_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "type": "text",
+        "value": "Jane Doe"
+      },
+      {
+        "field_id": "a3f1c2d4-89ab-4def-b012-c34567890abc",
+        "type": "radio",
+        "value": ["Search engine"]
+      },
+      {
+        "field_id": "b5d2e3f6-01cd-4efa-c123-d45678901bcd",
+        "type": "number",
+        "value": 28
+      }
+    ]
+  }'
+```
+
+### Response
+
+```json
+{
+  "form_id": "550e8400-e29b-41d4-a716-446655440000",
+  "answers": [
+    {
+      "submitted_at": "2026-04-18T12:00:00",
+      "started_at": null,
+      "fill_time": null,
+      "status": null,
+      "num_responses": null,
+      "user_agent": null,
+      "ip_address": null,
+      "location": null,
+      "referrer": null,
+      "response": [
+        { "field_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "type": "text", "value": "Jane Doe" },
+        { "field_id": "a3f1c2d4-89ab-4def-b012-c34567890abc", "type": "radio", "value": ["Search engine"] },
+        { "field_id": "b5d2e3f6-01cd-4efa-c123-d45678901bcd", "type": "number", "value": 28 }
+      ]
+    }
+  ]
+}
+```
+
+### Type mismatch example
+
+Sending a string where an integer is expected:
+
+```bash
+curl --request POST \
+  --url https://api.example.com/api/v1/forms/550e8400-e29b-41d4-a716-446655440000/fields/answers \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "answers": [
+      {
+        "field_id": "b5d2e3f6-01cd-4efa-c123-d45678901bcd",
+        "type": "number",
+        "value": "twenty-eight"
+      }
+    ]
+  }'
+```
+
+```json
+{
+  "error": "Invalid value in position 0: twenty-eight should be of type <class 'int'>"
+}
+```

@@ -1,0 +1,90 @@
+---
+title: "GET /api/v1/forms/{form_id}/fields"
+description: "List all fields belonging to a form. Returns an array of field objects with their type, question, options, and validation settings."
+---
+
+The list fields endpoint returns every field attached to a given form, in the order they were created. Each field object includes its type, question text, optional description, answer options, placeholder, and whether a response is required. Use this endpoint to inspect or render the structure of a form before presenting it to respondents.
+
+<Note>
+  Fields are also embedded directly in the form object returned by `GET /api/v1/forms/{form_id}`. Use this dedicated endpoint when you only need field data and want to avoid fetching the full form payload.
+</Note>
+
+## Path parameters
+
+<ParamField path="form_id" type="string" required>
+  The UUID of the form whose fields you want to retrieve. Example: `550e8400-e29b-41d4-a716-446655440000`.
+</ParamField>
+
+## Response
+
+Returns a `200 OK` with a JSON array. Each element in the array represents one field belonging to the form.
+
+### Response fields
+
+<ResponseField name="field_id" type="string">
+  Unique identifier for the field (UUID v4), auto-generated at creation time.
+</ResponseField>
+
+<ResponseField name="question" type="string">
+  The question or label displayed to the respondent. Between 2 and 100 characters.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Optional supporting text shown below the question. Between 2 and 100 characters when present.
+</ResponseField>
+
+<ResponseField name="type" type="string">
+  The input type that controls how the field is rendered. One of: `text`, `textarea`, `number`, `email`, `date`, `radio`, `checkbox`, `select`, `scale`, `file`, `phone`.
+</ResponseField>
+
+<ResponseField name="options" type="string[]">
+  Array of answer choices. Populated for `radio`, `checkbox`, and `select` field types. Empty array when not applicable.
+</ResponseField>
+
+<ResponseField name="file" type="string">
+  Optional file reference associated with the field, such as an uploaded image or attachment URL.
+</ResponseField>
+
+<ResponseField name="placeholder" type="string">
+  Optional hint text displayed inside the input before the respondent types.
+</ResponseField>
+
+<ResponseField name="required" type="boolean">
+  Whether the field must be answered before the form can be submitted. Defaults to `false`.
+</ResponseField>
+
+## Example
+
+### Request
+
+```bash
+curl --request GET \
+  --url https://api.example.com/api/v1/forms/550e8400-e29b-41d4-a716-446655440000/fields
+```
+
+### Response
+
+```json
+[
+  {
+    "field_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "question": "What is your full name?",
+    "description": "Enter your legal first and last name.",
+    "type": "text",
+    "options": [],
+    "file": null,
+    "placeholder": "Jane Doe",
+    "required": true
+  },
+  {
+    "field_id": "a3f1c2d4-89ab-4def-b012-c34567890abc",
+    "question": "How did you hear about us?",
+    "description": null,
+    "type": "radio",
+    "options": ["Search engine", "Social media", "Friend or colleague", "Other"],
+    "file": null,
+    "placeholder": null,
+    "required": false
+  }
+]
+```

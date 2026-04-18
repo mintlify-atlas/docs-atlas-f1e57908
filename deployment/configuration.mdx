@@ -1,0 +1,73 @@
+---
+title: "Configure Forms environment variables"
+description: "Forms uses environment variables for MongoDB and RabbitMQ connections. Each service has its own .env file with service-specific settings."
+---
+
+Each Forms service reads its configuration from a `.env` file in its own directory. Copy the relevant `.env.example` to `.env` and fill in your values before starting any service.
+
+<Tabs>
+  <Tab title="Backend">
+    The backend service (`backend/`) connects to MongoDB and publishes messages to RabbitMQ. Create `backend/.env` based on `backend/.env.example`.
+
+    ```env backend/.env
+    # MongoDB
+    MONGODB_STRING_CONNECTION=mongodb://user:password@host:port/
+    MONGODB_DATABASE=database
+
+    # RabbitMQ broker
+    RABBITMQ_HOST=host
+    RABBITMQ_PORT=port
+    RABBITMQ_USERNAME=username
+    RABBITMQ_PASSWORD=password
+    RABBITMQ_VIRTUALHOST=virtualhost
+    ```
+
+    | Variable | Description | Example |
+    | --- | --- | --- |
+    | `MONGODB_STRING_CONNECTION` | Full MongoDB connection string | `mongodb://user:pass@localhost:27017/` |
+    | `MONGODB_DATABASE` | Database name to use | `forms_db` |
+    | `RABBITMQ_HOST` | RabbitMQ broker hostname | `localhost` |
+    | `RABBITMQ_PORT` | RabbitMQ broker port | `5672` |
+    | `RABBITMQ_USERNAME` | Broker username | `guest` |
+    | `RABBITMQ_PASSWORD` | Broker password | `guest` |
+    | `RABBITMQ_VIRTUALHOST` | RabbitMQ virtual host | `/` |
+  </Tab>
+  <Tab title="Workers">
+    The three worker services (`form_processor/`, `metrics/`, `notifications/`) each use the same variable set. They extend the backend config with two additional variables that identify the MongoDB collection and the RabbitMQ queue to consume.
+
+    ```env form_processor/.env
+    # MongoDB
+    MONGODB_STRING_CONNECTION=mongodb://user:password@host:port/
+    MONGODB_DATABASE=database
+    MONGODB_COLLECTION=collection
+
+    # RabbitMQ broker
+    RABBITMQ_HOST=host
+    RABBITMQ_PORT=port
+    RABBITMQ_USERNAME=username
+    RABBITMQ_PASSWORD=password
+    RABBITMQ_VIRTUALHOST=virtualhost
+    RABBITMQ_QUEUE=queue
+    ```
+
+    | Variable | Description | Example |
+    | --- | --- | --- |
+    | `MONGODB_STRING_CONNECTION` | Full MongoDB connection string | `mongodb://user:pass@localhost:27017/` |
+    | `MONGODB_DATABASE` | Database name to use | `forms_db` |
+    | `MONGODB_COLLECTION` | Collection this worker reads from or writes to | `answers` |
+    | `RABBITMQ_HOST` | RabbitMQ broker hostname | `localhost` |
+    | `RABBITMQ_PORT` | RabbitMQ broker port | `5672` |
+    | `RABBITMQ_USERNAME` | Broker username | `guest` |
+    | `RABBITMQ_PASSWORD` | Broker password | `guest` |
+    | `RABBITMQ_VIRTUALHOST` | RabbitMQ virtual host | `/` |
+    | `RABBITMQ_QUEUE` | Queue name this worker consumes | `form_submissions` |
+  </Tab>
+</Tabs>
+
+<Warning>
+  Never commit `.env` files to version control. Add them to `.gitignore` and distribute secrets through a secrets manager or deployment pipeline.
+</Warning>
+
+<Tip>
+  The backend publishes answer submissions to two queues: `mongodb_queue` (consumed by `form_processor`) and `notifications` (consumed by the `notifications` worker). Set `RABBITMQ_QUEUE` in each worker's `.env` to the matching queue name. The `metrics` worker also consumes from a RabbitMQ queue — configure it to match whatever queue name your metrics pipeline expects.
+</Tip>

@@ -1,0 +1,111 @@
+---
+title: "Run the Forms microservices"
+description: "Forms consists of four independent Python services. Start the FastAPI backend and three worker processes to get the complete system running."
+---
+
+Forms is split into four independent Python processes. The backend exposes the HTTP API while the three workers consume RabbitMQ queues to process submissions, aggregate metrics, and dispatch notifications. All four must be running for the system to behave correctly.
+
+<CardGroup cols={2}>
+  <Card title="backend" icon="server">
+    FastAPI HTTP API. Accepts requests, persists data to MongoDB, and publishes events to RabbitMQ.
+  </Card>
+  <Card title="form_processor" icon="inbox">
+    RabbitMQ consumer. Writes form answers to MongoDB.
+  </Card>
+  <Card title="metrics" icon="chart-bar">
+    RabbitMQ consumer. Aggregates submission metrics in MongoDB.
+  </Card>
+  <Card title="notifications" icon="bell">
+    RabbitMQ consumer. Sends Discord and Slack webhook notifications.
+  </Card>
+</CardGroup>
+
+<Note>
+  The repository includes a `Dockerfile` for each service, but each file is currently empty. Use the manual setup instructions below or write your own container configuration.
+</Note>
+
+## Prerequisites
+
+Before starting any service, make sure:
+
+- Python 3 is installed on the host.
+- A MongoDB instance is reachable.
+- A RabbitMQ broker is reachable.
+- Each service directory has a `.env` file configured. See [Configure Forms environment variables](/deployment/configuration).
+
+## Starting the services
+
+<Steps>
+  <Step title="Install dependencies for each service">
+    Each service has its own `requirements.txt`. Run the following in each directory:
+
+    ```bash
+    pip install -r backend/requirements.txt
+    pip install -r form_processor/requirements.txt
+    pip install -r metrics/requirements.txt
+    pip install -r notifications/requirements.txt
+    ```
+  </Step>
+
+  <Step title="Start the backend">
+    Run the FastAPI server from the `backend/` directory:
+
+    ```bash
+    uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ```
+
+    The server exposes the API under `/api/v1` and a health check at `/api/check`.
+  </Step>
+
+  <Step title="Start the form_processor worker">
+    Run the consumer from the `form_processor/` directory:
+
+    ```bash
+    python main.py
+    ```
+
+    This worker subscribes to the queue defined by `RABBITMQ_QUEUE` and writes incoming answers to MongoDB.
+  </Step>
+
+  <Step title="Start the metrics worker">
+    Run the consumer from the `metrics/` directory:
+
+    ```bash
+    python main.py
+    ```
+
+    This worker aggregates submission metrics into the collection defined by `MONGODB_COLLECTION`.
+  </Step>
+
+  <Step title="Start the notifications worker">
+    Run the consumer from the `notifications/` directory:
+
+    ```bash
+    python main.py
+    ```
+
+    This worker dispatches Discord and Slack webhooks for configured events.
+  </Step>
+</Steps>
+
+## Verify the backend is running
+
+Once the backend is started, send a request to the health check endpoint:
+
+```bash
+curl http://localhost:8000/api/check
+```
+
+A successful response returns:
+
+```json
+true
+```
+
+## Worker startup order
+
+Workers can be started in any order, but each one will fail to connect if RabbitMQ is unavailable at startup. Start the broker before launching any worker process.
+
+<Warning>
+  If a worker exits immediately after starting, check that `RABBITMQ_HOST`, `RABBITMQ_PORT`, and `RABBITMQ_QUEUE` are correctly set in its `.env` file and that the broker is reachable from the host.
+</Warning>

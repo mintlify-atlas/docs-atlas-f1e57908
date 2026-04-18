@@ -1,0 +1,122 @@
+---
+title: "Forms microservice architecture overview"
+description: "Forms uses four services — a FastAPI backend, a form processor, a metrics worker, and a notifications worker — all connected by RabbitMQ and MongoDB."
+---
+
+Forms is composed of four independent services that communicate through a shared RabbitMQ message broker and a MongoDB database. The FastAPI backend handles all inbound HTTP traffic. When a client submits answers, the backend publishes a message to RabbitMQ and returns immediately. Three asynchronous worker services then consume that message independently to persist data, compute metrics, and send webhook notifications.
+
+## System diagram
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│  Client                                                      │
+│  POST /api/v1/forms/{form_id}/fields/answers                │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ HTTP
+                           ▼
+┌──────────────────────────────────────────────────────────────┐
+│  backend/  (FastAPI)                                         │
+│  ─ Validates request                                         │
+│  ─ Publishes message to RabbitMQ                             │
+│  ─ Returns 201 to client immediately                         │
+└────────────┬─────────────────────────────────────────────────┘
+             │ AMQP publish
+             ▼
+┌──────────────────────────────────────────────────────────────┐
+│  RabbitMQ (message broker)                                   │
+│  ─ Decouples API from workers                                │
+│  ─ Guarantees at-least-once delivery                         │
+└────┬───────────────┬──────────────────────┬──────────────────┘
+     │               │                      │
+     │ consume       │ consume              │ consume
+     ▼               ▼                      ▼
+┌──────────┐  ┌──────────────┐  ┌───────────────────────┐
+│form_     │  │  metrics/    │  │  notifications/       │
+│processor │  │  (worker)    │  │  (worker)             │
+│          │  │              │  │                       │
+│Inserts / │  │Aggregates    │  │Sends Discord / Slack  │
+│updates   │  │submission    │  │webhook on new         │
+│answers   │  │counts and    │  │submission             │
+│in MongoDB│  │analytics     │  │                       │
+└────┬─────┘  └──────┬───────┘  └──────────┬────────────┘
+     │               │                      │
+     └───────────────┴──────────────────────┘
+                           │ read / write
+                           ▼
+              ┌─────────────────────────┐
+              │  MongoDB                │
+              │  ─ forms collection     │
+              │  ─ answers collection   │
+              │  ─ metrics collection   │
+              └─────────────────────────┘
+```
+
+## Services
+
+<CardGroup cols={2}>
+  <Card title="backend/" icon="server">
+    The primary HTTP gateway built with FastAPI. It exposes the versioned REST API under `/api/v1`, validates incoming requests, reads and writes forms and field definitions directly to MongoDB, and publishes answer-submission events to RabbitMQ. All client-facing latency is bounded by this service — downstream workers run independently.
+  </Card>
+  <Card title="form_processor/" icon="database">
+    An async worker that consumes answer-submission messages from RabbitMQ using an `AsyncioConnection` (pika). For each message it inserts or updates the answers document in MongoDB, associating the submitted values with the correct form and field IDs. This is the authoritative write path for answer data.
+  </Card>
+  <Card title="metrics/" icon="chart-bar">
+    An async worker that aggregates submission data per form. It reads answer events from RabbitMQ and updates a metrics document in MongoDB with counters and analytics (such as total submission counts). The `GET /api/v1/forms/metrics/{public_code}` endpoint reads from this collection.
+  </Card>
+  <Card title="notifications/" icon="bell">
+    An async worker that reads form configuration from MongoDB and sends HTTP webhook payloads to Discord or Slack when a new submission arrives. Webhook URLs are validated at form-creation time and stored in the `discord_notification` and `slack_notification` fields of the form document.
+  </Card>
+</CardGroup>
+
+## Persistence layer
+
+All four services share a single MongoDB instance. Each service connects independently and operates on its own collection(s):
+
+| Collection | Primary writer | Primary readers |
+|---|---|---|
+| `forms` | `backend/` | all services |
+| `answers` | `form_processor/` | `backend/` |
+| `metrics` | `metrics/` | `backend/` |
+
+<Info>
+  Because workers connect to MongoDB directly, they do not need to call back into the HTTP API. This keeps the backend stateless with respect to async processing and simplifies horizontal scaling of each worker independently.
+</Info>
+
+## Message broker
+
+RabbitMQ decouples the HTTP request lifecycle from answer processing. The `backend/` service uses a `rabbitmq_broker.py` module to establish a connection and publish messages. When an answer is submitted, the backend publishes to two separate queues: `mongodb_queue` (consumed by `form_processor`) and `notifications` (consumed by the notifications worker). Each worker establishes its own `AsyncioConnection` via pika and declares its queue on startup.
+
+<Tip>
+  Because `form_processor` and `notifications` consume from separate queues, you can scale each worker independently by running multiple instances — RabbitMQ distributes messages in a round-robin fashion across competing consumers on the same queue.
+</Tip>
+
+## Answer submission flow
+
+The following sequence describes what happens when a client calls `POST /api/v1/forms/{form_id}/fields/answers`:
+
+1. The FastAPI backend validates the request body against the `Submitted` schema.
+2. The backend verifies the form exists in MongoDB. If not found, it returns a 404 immediately.
+3. The backend publishes the full serialized submission to the `mongodb_queue` RabbitMQ queue.
+4. The backend also publishes the `form_id` string to the `notifications` RabbitMQ queue.
+5. The backend returns `201 Created` to the client. No worker has run yet at this point.
+6. **form_processor** consumes from `mongodb_queue` and writes the answers to MongoDB.
+7. **notifications** consumes from `notifications`, looks up the form's webhook configuration, and sends an HTTP POST to the configured Discord or Slack URL.
+
+Steps 6–7 happen concurrently and asynchronously. Clients are never blocked waiting for them.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Create a form and submit answers end-to-end in five steps.
+  </Card>
+  <Card title="Deployment configuration" icon="gear" href="/deployment/configuration">
+    Set environment variables for MongoDB, RabbitMQ, and webhook secrets.
+  </Card>
+  <Card title="Notifications" icon="bell" href="/concepts/notifications">
+    Configure Discord and Slack webhooks on a form.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/forms/get-form">
+    Explore all endpoints with full request and response schemas.
+  </Card>
+</CardGroup>

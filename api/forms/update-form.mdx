@@ -1,0 +1,154 @@
+---
+title: "PATCH /api/v1/forms/{form_id}"
+description: "Update a form's title, description, visibility, status, or fields using a partial update. Omit any field you don't want to change."
+---
+
+Use this endpoint to update an existing form. The request body must include the form's `title`. The server matches the update using both the `form_id` in the URL and the `title` in the request body — if the title does not match what is currently stored, the update will not be applied and a 404 is returned. All other fields are optional partial updates.
+
+<Warning>
+  The `title` field in the request body must exactly match the form's current title. The server uses both `form_id` and the current `title` to locate the record. To change the title, you must still send the existing title as the lookup key — title changes are applied via the `$set` operation after matching.
+</Warning>
+
+## Path parameters
+
+<ParamField path="form_id" type="string" required>
+  The UUID of the form to update.
+</ParamField>
+
+## Request body
+
+<ParamField body="title" type="string" required>
+  New display title for the form. Must be between 2 and 100 characters.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Updated description of the form's purpose. Must be between 2 and 100 characters if provided.
+</ParamField>
+
+<ParamField body="is_public" type="boolean">
+  Update the public visibility of the form. Pass `true` to make the form publicly accessible, or `false` to restrict it.
+</ParamField>
+
+<ParamField body="requires_auth" type="boolean">
+  Update the authentication requirement. Pass `true` to require respondents to authenticate before submitting.
+</ParamField>
+
+<ParamField body="status" type="string">
+  Update the lifecycle status. Must be one of `"active"`, `"inactive"`, or `"draft"`.
+</ParamField>
+
+<ParamField body="fields" type="array">
+  Replacement list of field objects for the form. Providing this field overwrites the existing fields list entirely.
+</ParamField>
+
+## Response
+
+### 200 — updated form object
+
+Returns the full form object reflecting the applied changes.
+
+<ResponseField name="form_id" type="string" required>
+  UUID of the updated form.
+</ResponseField>
+
+<ResponseField name="public_code" type="string" required>
+  The form's short 6-character public code. Unchanged by updates.
+</ResponseField>
+
+<ResponseField name="title" type="string" required>
+  The updated (or existing) title of the form.
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  The updated (or existing) description of the form.
+</ResponseField>
+
+<ResponseField name="created_by" type="string" required>
+  Identifier of the original form creator. Unchanged by updates.
+</ResponseField>
+
+<ResponseField name="created_at" type="string" required>
+  ISO 8601 timestamp of when the form was originally created. Unchanged by updates.
+</ResponseField>
+
+<ResponseField name="updated_at" type="string" required>
+  ISO 8601 timestamp reflecting the time of this update.
+</ResponseField>
+
+<ResponseField name="is_public" type="boolean" required>
+  Current visibility setting after the update.
+</ResponseField>
+
+<ResponseField name="requires_auth" type="boolean" required>
+  Current authentication requirement after the update.
+</ResponseField>
+
+<ResponseField name="status" type="string" required>
+  Current lifecycle status after the update: `"active"`, `"inactive"`, or `"draft"`.
+</ResponseField>
+
+<ResponseField name="discord_notification" type="object">
+  Existing Discord webhook configuration. Not modified by this endpoint.
+
+  <Expandable title="properties">
+    <ResponseField name="webhook_url" type="string">
+      The Discord incoming webhook URL.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="slack_notification" type="object">
+  Existing Slack webhook configuration. Not modified by this endpoint.
+
+  <Expandable title="properties">
+    <ResponseField name="webhook_url" type="string">
+      The Slack incoming webhook URL.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="fields" type="array">
+  The current list of field objects after the update.
+</ResponseField>
+
+### 404 — form not found
+
+Returned when no form exists for the given `form_id`.
+
+```json
+{
+  "ok": false,
+  "message": "No form found"
+}
+```
+
+## Example
+
+```bash
+curl --request PATCH \
+  --url https://api.example.com/api/v1/forms/550e8400-e29b-41d4-a716-446655440000 \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "title": "Customer Feedback (Updated)",
+    "status": "active",
+    "is_public": true
+  }'
+```
+
+```json
+{
+  "form_id": "550e8400-e29b-41d4-a716-446655440000",
+  "public_code": "a3f9c1",
+  "title": "Customer Feedback (Updated)",
+  "description": "Collect product feedback from customers.",
+  "created_by": "admin@example.com",
+  "created_at": "2026-04-01T10:00:00Z",
+  "updated_at": "2026-04-18T11:45:00Z",
+  "is_public": true,
+  "requires_auth": false,
+  "status": "active",
+  "discord_notification": null,
+  "slack_notification": null,
+  "fields": []
+}
+```

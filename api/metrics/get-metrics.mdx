@@ -1,0 +1,59 @@
+---
+title: "GET /api/v1/forms/metrics/{public_code}"
+description: "Retrieve aggregated submission metrics for a form using its 6-character public code. Returns data collected by the metrics worker service."
+---
+
+Use this endpoint to retrieve aggregated submission metrics for a specific form. Instead of the full UUID `form_id`, this endpoint uses the form's `public_code` — a short 6-character hex identifier generated automatically when the form is created. The metrics data is collected and aggregated by the metrics worker service and stored in its own MongoDB collection.
+
+<Info>
+  The `public_code` is the 6-character hexadecimal code auto-generated at form creation time. It is distinct from the full UUID `form_id` used in other endpoints. You can find it in the `public_code` field of the response from `POST /api/v1/forms`.
+</Info>
+
+## Path parameters
+
+<ParamField path="public_code" type="string" required>
+  The 6-character hex code for the form whose metrics you want to retrieve. Example: `a1b2c3`. This is returned in the `public_code` field when you create a form via `POST /api/v1/forms`.
+</ParamField>
+
+## Response
+
+### 200 — metrics data
+
+Returns a JSON object wrapping the aggregated metrics result produced by the metrics worker.
+
+<ResponseField name="ok" type="any">
+  The aggregated metrics data from the metrics worker's MongoDB collection. The exact structure depends on the worker's aggregation logic. May be `null` or an empty object if no submissions have been processed yet.
+</ResponseField>
+
+<Note>
+  The metrics worker must be running and consuming from its queue for data to be available. If no submissions have been processed, `ok` may be `null` or empty.
+</Note>
+
+## Example
+
+### Request
+
+```bash
+curl --request GET \
+  --url https://api.example.com/api/v1/forms/metrics/a1b2c3
+```
+
+### Response
+
+The `ok` field contains whatever document the metrics worker has stored in the `metrics` MongoDB collection for the given `public_code`. The exact structure depends on the worker's aggregation logic.
+
+```json
+{
+  "ok": { "public_code": "a1b2c3" }
+}
+```
+
+### No data available
+
+If the metrics worker has not processed any submissions for the form, or no document with the given `public_code` exists in the metrics collection, the response is:
+
+```json
+{
+  "ok": null
+}
+```

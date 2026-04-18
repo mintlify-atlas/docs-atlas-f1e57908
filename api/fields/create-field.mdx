@@ -1,0 +1,147 @@
+---
+title: "POST /api/v1/forms/{form_id}/fields"
+description: "Add a new field to an existing form. Specify the field type, question text, and options for choice-based fields like radio, checkbox, and select."
+---
+
+The create field endpoint appends a new field to a form. Every field requires a `question` and a `type`. For choice-based field types — `radio`, `checkbox`, and `select` — pass an array of strings in `options` to define the available answers. A unique `field_id` is generated automatically and returned in the response.
+
+## Path parameters
+
+<ParamField path="form_id" type="string" required>
+  The UUID of the form to add the field to. Example: `550e8400-e29b-41d4-a716-446655440000`.
+</ParamField>
+
+## Request body
+
+<ParamField body="question" type="string" required>
+  The question or label shown to the respondent. Must be between 2 and 100 characters.
+</ParamField>
+
+<ParamField body="type" type="string" required>
+  The input type for this field. Must be one of: `text`, `textarea`, `number`, `email`, `date`, `radio`, `checkbox`, `select`, `scale`, `file`, `phone`.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional supporting text displayed below the question. Must be between 2 and 100 characters when provided.
+</ParamField>
+
+<ParamField body="options" type="string[]">
+  Array of answer choices. Required for `radio`, `checkbox`, and `select` types. Ignored for all other types. Defaults to an empty array.
+</ParamField>
+
+<ParamField body="placeholder" type="string">
+  Optional hint text shown inside the input control before the respondent begins typing.
+</ParamField>
+
+<ParamField body="required" type="boolean" default="false">
+  When `true`, the respondent must answer this field before submitting the form.
+</ParamField>
+
+<ParamField body="file" type="string">
+  Optional file reference to attach to the field, such as a URL to a supporting image or document.
+</ParamField>
+
+## Response
+
+### 201 — Field created
+
+Returns the newly created field object as produced by `model_dump()`.
+
+<ResponseField name="field_id" type="string">
+  Auto-generated UUID v4 for the new field.
+</ResponseField>
+
+<ResponseField name="question" type="string">
+  The question text provided in the request.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  The description provided in the request, or `null` if omitted.
+</ResponseField>
+
+<ResponseField name="type" type="string">
+  The field type provided in the request.
+</ResponseField>
+
+<ResponseField name="options" type="string[]">
+  The answer choices provided in the request, or an empty array if omitted.
+</ResponseField>
+
+<ResponseField name="file" type="string">
+  The file reference provided in the request, or `null` if omitted.
+</ResponseField>
+
+<ResponseField name="placeholder" type="string">
+  The placeholder text provided in the request, or `null` if omitted.
+</ResponseField>
+
+<ResponseField name="required" type="boolean">
+  The required flag as stored. Defaults to `false`.
+</ResponseField>
+
+### 404 — Form not found
+
+Returned when no form with the given `form_id` exists.
+
+```json
+{
+  "ok": false,
+  "message": "No form found"
+}
+```
+
+## Examples
+
+### Create a text field
+
+```bash
+curl --request POST \
+  --url https://api.example.com/api/v1/forms/550e8400-e29b-41d4-a716-446655440000/fields \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "question": "What is your email address?",
+    "type": "email",
+    "placeholder": "you@example.com",
+    "required": true
+  }'
+```
+
+```json
+{
+  "field_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "question": "What is your email address?",
+  "description": null,
+  "type": "email",
+  "options": [],
+  "file": null,
+  "placeholder": "you@example.com",
+  "required": true
+}
+```
+
+### Create a radio field with options
+
+```bash
+curl --request POST \
+  --url https://api.example.com/api/v1/forms/550e8400-e29b-41d4-a716-446655440000/fields \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "question": "What is your preferred contact method?",
+    "type": "radio",
+    "options": ["Email", "Phone", "SMS"],
+    "required": true
+  }'
+```
+
+```json
+{
+  "field_id": "a3f1c2d4-89ab-4def-b012-c34567890abc",
+  "question": "What is your preferred contact method?",
+  "description": null,
+  "type": "radio",
+  "options": ["Email", "Phone", "SMS"],
+  "file": null,
+  "placeholder": null,
+  "required": true
+}
+```
